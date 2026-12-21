@@ -12,7 +12,7 @@ you can try them side by side. It's built with [Streamlit](https://streamlit.io)
 - Live chat: talk (or type) with Gemini in real time and hear it answer, like a phone call
   (Gemini Live), with 30 voices to choose from and an animated robot face that reacts
 - A logs panel showing every request, its timing and token counts
-- Retry button when a request fails
+- Retry button when a request fails, with plain-language error messages
 - Privacy and safety: secrets and ID numbers are hidden before sending, the hidden instructions
   are protected against prompt attacks, and your API key never leaves your computer
 
@@ -28,7 +28,8 @@ botbuddy/
 │   ├── base.py           Model type and the system prompt every model gets
 │   ├── ollama_client.py  local Ollama models
 │   ├── gemini_client.py  Gemini models and the list of free-tier models
-│   └── gemini_live.py    Gemini Live: session tokens, Gemini's voices, instructions
+│   ├── gemini_live.py    Gemini Live: session tokens, Gemini's voices, instructions
+│   └── errors.py         errors turned into plain messages that say what to do
 ├── memo/                 memory
 │   ├── history.py        loading and saving chats
 │   ├── history.json      the saved chats (created on the first answer)
@@ -280,6 +281,7 @@ Some things to know:
 | Instructions for live chat, earlier messages it gets | `models/gemini_live.py`, `LIVE_PROMPT`, `HISTORY_LIMIT` |
 | What's hidden, what counts as a prompt attack | `safety/guard.py`, `_SECRETS`, `_ATTACK` |
 | The polite refusal shown instead of leaked instructions | `safety/guard.py`, `REFUSAL` |
+| How long to wait for a model, retrying a busy Gemini model | `models/gemini_client.py`, `TIMEOUT_MS`, `RETRY_WAIT`; `models/ollama_client.py`, `TIMEOUT_SECONDS` |
 | Icons | `frontend/ui/icons.py` |
 
 ## Adding a model provider
@@ -316,6 +318,7 @@ chats or settings.
 | `tests/test_voice.py` | speech to text, what's read aloud, voice labels |
 | `tests/test_live.py` | live chat instructions, tokens, voices and voice samples |
 | `tests/test_safety.py` | hiding secrets, spotting prompt attacks, catching leaked instructions |
+| `tests/test_errors.py` | plain error messages, retrying a busy Gemini model |
 
 ## Troubleshooting
 
@@ -355,5 +358,8 @@ chats or settings.
 - **"[hidden card number]" (or password, API key…) in my message**: the app hid it before sending,
   to keep it private (see [Privacy and safety](#privacy-and-safety)). If it hid something that
   wasn't a secret, change the patterns in `safety/guard.py`.
+- **"Gemini is busy or having trouble"**: the app already tried a second time. Wait a moment, or
+  pick another model.
+- **"The model sent an empty answer"**: often a safety filter. Press **Retry** or rephrase.
 - **history.json was damaged**: the app moves it to `memo/history.broken-<date>.json` rather
   than deleting it, and starts a new history.
