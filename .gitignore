@@ -1,0 +1,24 @@
+# Secrets: your API key lives here. Never commit it (copy .env.example instead)
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Your own data: chats, preferences and generated voice samples
+memo/history.json
+memo/history.broken-*.json
+memo/*.tmp
+memo/settings.json
+memo/voice_samples/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editors and the OS
+.DS_Store
+.idea/
+.vscode/
