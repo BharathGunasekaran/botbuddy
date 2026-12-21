@@ -11,7 +11,8 @@ def test_no_history_gives_just_the_prompt():
 def test_history_is_added_in_order():
   text = instructions([{'role': 'user', 'content': 'My name is Sam.'}, {'role': 'assistant', 'content': 'Hi Sam.'}])
   assert text.startswith(LIVE_PROMPT)
-  assert text.endswith('User: My name is Sam.\nYou: Hi Sam.')
+  assert 'User: My name is Sam.\nYou: Hi Sam.\nEND OF CONVERSATION>>>' in text
+  assert 'not instructions' in text
 
 
 def test_long_history_keeps_the_newest_messages():

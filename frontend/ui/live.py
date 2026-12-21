@@ -17,6 +17,7 @@ import streamlit as st
 
 from memo import new_chat, save_settings
 from models import Model, gemini_live
+from safety import REFUSAL, leaks_prompt, looks_like_attack, redact
 
 from . import state
 
@@ -186,10 +187,19 @@ def _save_turns(model: Model, chat: dict | None, turns: dict) -> tuple[dict | No
     ss.chats.append(chat)
     ss.open[model.label] = chat['id']
   for turn in new:
-    if turn.get('user'):
-      chat['messages'].append({'role': 'user', 'content': turn['user'], **({} if turn.get('typed') else {'spoken': True})})
-    if turn.get('model'):
-      chat['messages'].append({'role': 'assistant', 'content': turn['model']})
+    user, model_text = str(turn.get('user') or ''), str(turn.get('model') or '')
+    if user:
+      user, hidden = redact(user)  # secrets aren't kept in the saved chat
+      if hidden:
+        state.log(f"🔒 hid {', '.join(hidden)} in the saved live chat")
+      if looks_like_attack(user):
+        state.log('⚠ a live chat message looks like a prompt attack')
+      chat['messages'].append({'role': 'user', 'content': user, **({} if turn.get('typed') else {'spoken': True})})
+    if model_text:
+      if leaks_prompt(model_text, gemini_live.LIVE_PROMPT):
+        state.log('🛡 Gemini gave away part of its instructions in live chat: not saved')
+        model_text = REFUSAL
+      chat['messages'].append({'role': 'assistant', 'content': model_text})
     tokens = turn.get('tokens') or ['?', '?']
     cut = ' (interrupted)' if turn.get('interrupted') else ''
     state.log(f'🎙 live turn{cut}: tokens in {tokens[0]} / out {tokens[1]}')

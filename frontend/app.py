@@ -3,6 +3,7 @@
 Screens are in ui/. The models, memory and tools live at the project root:
   models/  one client per provider (Ollama, Gemini), and Gemini Live for live chat
   memo/    saved chats, preferences and Gemini voice samples
+  safety/  hiding secrets, spotting prompt attacks, catching leaked instructions
   tools/   web search
   voice/   speech to text and reading aloud
 """

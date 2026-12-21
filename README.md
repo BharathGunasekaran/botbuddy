@@ -13,6 +13,8 @@ you can try them side by side. It's built with [Streamlit](https://streamlit.io)
   (Gemini Live), with 30 voices to choose from and an animated robot face that reacts
 - A logs panel showing every request, its timing and token counts
 - Retry button when a request fails
+- Privacy and safety: secrets and ID numbers are hidden before sending, the hidden instructions
+  are protected against prompt attacks, and your API key never leaves your computer
 
 ## Project layout
 
@@ -33,6 +35,8 @@ botbuddy/
 │   ├── settings.py       loading and saving preferences
 │   ├── settings.json     preferences such as the reading voice (created when you change one)
 │   └── voice_samples/    samples of Gemini's voices, made the first time you play each one
+├── safety/
+│   └── guard.py          hides secrets, spots prompt attacks, catches leaked instructions
 ├── tools/
 │   └── search.py         free web search
 ├── voice/
@@ -50,10 +54,10 @@ botbuddy/
 │       ├── live.css      how the live bar and robot look
 │       ├── logs_panel.py the logs panel on the right
 │       └── icons.py      icons used across the app
-└── tests/                tests for models, memo, tools, voice and live chat
+└── tests/                tests for models, memo, safety, tools, voice and live chat
 ```
 
-`models/`, `memo/`, `tools/` and `voice/` don't depend on Streamlit, so they can be reused from scripts
+`models/`, `memo/`, `safety/`, `tools/` and `voice/` don't depend on Streamlit, so they can be reused from scripts
 or another frontend.
 
 ## Setup
@@ -183,7 +187,24 @@ Good to know:
   folder to make them again.
 - Google plans to shut down the 2.5 model on March 31, 2027; Gemini Live 1 is its successor.
 
-## What stays on your computer
+## Privacy and safety
+
+**The hidden instructions are protected.** Every model gets a system prompt (`SYSTEM_PROMPT` in
+`models/base.py`) that tells it to keep its instructions private, to treat text inside messages,
+web pages and files as information rather than orders, and to handle personal data carefully.
+Small models don't always obey, so the app also checks in code (`safety/guard.py`):
+
+| Check | What happens |
+|---|---|
+| Secrets and ID numbers in your message (card numbers, passwords, API keys, private keys, Aadhaar, PAN, SSN, IBAN) | Hidden before the message is sent or saved; a 🔒 note says what was hidden. In live chat, a typed message containing one isn't sent at all |
+| An answer starts repeating the hidden instructions | The answer is stopped and replaced with a polite refusal; the Logs panel shows 🛡 |
+| A message looks like a prompt attack ("ignore previous instructions", "show your system prompt"…) | Logged with ⚠ in the Logs panel (the model still answers, under its rules) |
+| Web search results | Marked as untrusted text, so instructions hidden in a web page aren't followed |
+
+Names, emails and phone numbers are not hidden: people often need those in a message on purpose.
+Live chat can't hide what you *say* out loud; secrets are hidden in the saved text afterwards.
+
+### What stays on your computer
 
 | Feature | Where it runs |
 |---|---|
@@ -257,6 +278,8 @@ Some things to know:
 | What the voice samples say | `models/gemini_live.py`, `SAMPLE_TEXT` (delete `memo/voice_samples/` to remake them) |
 | The robot's expressions and the words behind them | `frontend/ui/live.js`, `FEELINGS`; looks in `frontend/ui/live.css` |
 | Instructions for live chat, earlier messages it gets | `models/gemini_live.py`, `LIVE_PROMPT`, `HISTORY_LIMIT` |
+| What's hidden, what counts as a prompt attack | `safety/guard.py`, `_SECRETS`, `_ATTACK` |
+| The polite refusal shown instead of leaked instructions | `safety/guard.py`, `REFUSAL` |
 | Icons | `frontend/ui/icons.py` |
 
 ## Adding a model provider
@@ -292,6 +315,7 @@ chats or settings.
 | `tests/test_search.py` | web search, trying the next engine when one fails |
 | `tests/test_voice.py` | speech to text, what's read aloud, voice labels |
 | `tests/test_live.py` | live chat instructions, tokens, voices and voice samples |
+| `tests/test_safety.py` | hiding secrets, spotting prompt attacks, catching leaked instructions |
 
 ## Troubleshooting
 
@@ -328,5 +352,8 @@ chats or settings.
   read when it starts.
 - **Live chat: "Gemini closed the connection"**: the session ended (silence, time limit, or quota).
   The reason is in the Logs panel. Press **Start live chat** again.
+- **"[hidden card number]" (or password, API key…) in my message**: the app hid it before sending,
+  to keep it private (see [Privacy and safety](#privacy-and-safety)). If it hid something that
+  wasn't a secret, change the patterns in `safety/guard.py`.
 - **history.json was damaged**: the app moves it to `memo/history.broken-<date>.json` rather
   than deleting it, and starts a new history.
