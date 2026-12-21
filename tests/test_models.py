@@ -45,7 +45,7 @@ def test_models_list_ollama_first_then_gemini(monkeypatch):
 def test_ollama_not_running_gives_no_ollama_models(monkeypatch):
   def refuse():
     raise ConnectionError('refused')
-  monkeypatch.setattr(ollama_client.ollama, 'list', refuse)
+  monkeypatch.setattr(ollama_client._client, 'list', refuse)
   assert ollama_client.list_models() == []
 
 
