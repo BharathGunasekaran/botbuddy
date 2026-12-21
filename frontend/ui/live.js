@@ -49,6 +49,24 @@ function feelingOf(text) {
   return '';
 }
 
+// Typed messages go straight from this page to Gemini, so secrets are caught here
+// (the same kinds as safety/guard.py hides in normal chat)
+const SECRETS = [
+  ['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['an API key', /\b(AIza[0-9A-Za-z_\-]{35}|sk-(proj-|ant-)?[0-9A-Za-z_\-]{20,}|gh[pousr]_[0-9A-Za-z]{36,}|github_pat_[0-9A-Za-z_]{40,}|xox[abprs]-[0-9A-Za-z\-]{10,}|AKIA[0-9A-Z]{16})\b/],
+  ['a password', /\b(password|passwd|pwd|passcode|pin)\b(\s+is)?\s*[:=]?\s*\S{3,}/i],
+  ['an ID number', /\b[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}\b|\b[A-Z]{5}\d{4}[A-Z]\b|\b\d{3}-\d{2}-\d{4}\b/],
+];
+function secretIn(text) {
+  for (const [kind, pattern] of SECRETS) if (pattern.test(text)) return kind;
+  for (const m of text.match(/\b(?:\d[ -]?){12,18}\d\b/g) || []) {  // card numbers (Luhn check)
+    const digits = m.replace(/\D/g, '').split('').map(Number).reverse();
+    const sum = digits.reduce((t, d, i) => t + (i % 2 ? (d * 2 > 9 ? d * 2 - 9 : d * 2) : d), 0);
+    if (sum % 10 === 0) return 'a card number';
+  }
+  return '';
+}
+
 const ICONS = {
   mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>',
   micOff: '<svg viewBox="0 0 24 24"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23A6.9 6.9 0 0 0 19 11zm-4.02.17L9 5.18V5a3 3 0 0 1 6 0v6l-.02.17zM4.27 3 3 4.27l6.01 6.01V11a3 3 0 0 0 4.06 2.8l1.66 1.66A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.92V21h2v-3.08a6.9 6.9 0 0 0 2.98-1.06L19.73 21 21 19.73 4.27 3z"/></svg>',
@@ -228,6 +246,11 @@ function createPanel(root) {
     const input = $('.type input');
     const text = input.value.trim();
     if (!text) return;
+    const secret = secretIn(text);
+    if (secret) {
+      setPhase(L.phase, `That looks like ${secret}, so I didn't send it. Keep it private!`, true);
+      return;
+    }
     input.value = '';
     if (L.phase === 'idle') {
       L.pendingText = text;

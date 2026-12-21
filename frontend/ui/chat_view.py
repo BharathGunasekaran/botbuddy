@@ -7,7 +7,8 @@ import time
 import streamlit as st
 
 from memo import new_chat
-from models import Model, ask
+from models import SYSTEM_PROMPT, Model, ask
+from safety import REFUSAL, leaks_prompt, looks_like_attack, redact
 from tools import add_results_to_question, web_search
 
 from . import live, speech, state
@@ -91,6 +92,12 @@ def _answer(
 ) -> dict | None:
   """Send the question and stream the answer. Returns the chat (None if a new chat's first question failed)."""
   st.session_state.failed = None
+  # Secrets and ID numbers are hidden before anything is sent or saved
+  question, hidden = redact(question)
+  if hidden:
+    state.log(f"🔒 hid {', '.join(hidden)} before sending")
+  if looks_like_attack(question):
+    state.log('⚠ this message looks like a prompt attack (asking for or changing the hidden instructions)')
   if chat is None:  # first message: create the chat
     chat = new_chat(model.label)
     st.session_state.chats.append(chat)
@@ -100,6 +107,8 @@ def _answer(
   turn = col.empty()  # holds this question and answer, cleared if it fails
   turn_box = turn.container()
   _show_question(turn_box, question, spoken)
+  if hidden:
+    turn_box.caption(f":material/lock: Hid your {' and '.join(hidden)} before sending, to keep it private.")
   messages.append({'role': 'user', 'content': question, **({'spoken': True} if spoken else {})})
 
   with turn_box.chat_message('assistant', avatar=bot_icon):
@@ -152,19 +161,35 @@ def _search(question: str) -> list[dict]:
   return results
 
 
+class _Leak(Exception):
+  """The answer started giving away the hidden instructions."""
+
+
 def _stream_answer(model: Model, sent: list[dict]) -> str:
-  """Stream the reply into the page and log how long it took. Raises if the model fails."""
+  """Stream the reply into the page and log how long it took. Raises if the model fails.
+
+  If the answer starts repeating the hidden instructions, it's stopped and replaced by REFUSAL.
+  """
   usage, timing = {}, {}
   state.log(f'→ {model.label}: sending {len(sent)} message(s)')
   start = time.perf_counter()
+  so_far = []
 
   def timed():
     for piece in ask(model, sent, usage):
       timing.setdefault('first', time.perf_counter() - start)  # time until the first words arrived
+      so_far.append(piece)
+      if leaks_prompt(''.join(so_far), SYSTEM_PROMPT):
+        raise _Leak
       yield piece
 
+  box = st.empty()
   try:
-    answer = st.write_stream(timed())
+    answer = box.write_stream(timed())
+  except _Leak:
+    box.markdown(REFUSAL)
+    state.log('🛡 the answer started giving away the hidden instructions: stopped and replaced')
+    return REFUSAL
   except Exception as e:
     state.log(f'✗ error after {time.perf_counter() - start:.1f}s: {e}')
     raise
