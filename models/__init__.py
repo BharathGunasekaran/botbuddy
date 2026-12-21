@@ -4,6 +4,7 @@
   ollama_client.py  local models through Ollama
   gemini_client.py  Google's models through the Gemini API
   gemini_live.py    Gemini Live: real-time voice sessions (tokens, voices, instructions)
+  errors.py         friendly_error(): errors turned into plain messages that say what to do
 
 To add a provider: write a <name>_client.py with PROVIDER, list_models() and ask(),
 then add it to CLIENTS below.
@@ -14,11 +15,12 @@ from collections.abc import Iterator
 
 from . import gemini_client, gemini_live, ollama_client
 from .base import SYSTEM_PROMPT, Model
+from .errors import friendly_error
 
 CLIENTS = {client.PROVIDER: client for client in (ollama_client, gemini_client)}
 PROVIDERS = tuple(CLIENTS)
 
-__all__ = ['CLIENTS', 'PROVIDERS', 'SYSTEM_PROMPT', 'Model', 'ask', 'gemini_live', 'list_models']
+__all__ = ['CLIENTS', 'PROVIDERS', 'SYSTEM_PROMPT', 'Model', 'ask', 'friendly_error', 'gemini_live', 'list_models']
 
 
 def list_models() -> list[Model]:
