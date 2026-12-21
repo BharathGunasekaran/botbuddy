@@ -7,7 +7,7 @@ import time
 import streamlit as st
 
 from memo import new_chat
-from models import SYSTEM_PROMPT, Model, ask
+from models import SYSTEM_PROMPT, Model, ask, friendly_error
 from safety import REFUSAL, leaks_prompt, looks_like_attack, redact
 from tools import add_results_to_question, web_search
 
@@ -128,7 +128,7 @@ def _answer(
         st.session_state.open.pop(model.label, None)
         chat = None
       st.session_state.failed = {
-        'label': model.label, 'chat': chat and chat['id'], 'question': question, 'error': str(e),
+        'label': model.label, 'chat': chat and chat['id'], 'question': question, 'error': friendly_error(e),
       }
       return chat
 
@@ -191,9 +191,14 @@ def _stream_answer(model: Model, sent: list[dict]) -> str:
     state.log('🛡 the answer started giving away the hidden instructions: stopped and replaced')
     return REFUSAL
   except Exception as e:
-    state.log(f'✗ error after {time.perf_counter() - start:.1f}s: {e}')
+    state.log(f'✗ error after {time.perf_counter() - start:.1f}s: {type(e).__name__}: {e}')
     raise
 
+  if not isinstance(answer, str) or not answer.strip():
+    state.log('✗ the model sent an empty answer')
+    raise RuntimeError('The model sent an empty answer (it may have been blocked by a safety filter). Try again or rephrase.')
+  if usage.get('retried'):
+    state.log('↻ the model was busy, so it was asked a second time')
 
   tokens_in, tokens_out = usage.get('tokens', ('?', '?'))
   state.log(

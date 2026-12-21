@@ -16,7 +16,7 @@ from pathlib import Path
 import streamlit as st
 
 from memo import new_chat, save_settings
-from models import Model, gemini_live
+from models import Model, friendly_error, gemini_live
 from safety import REFUSAL, leaks_prompt, looks_like_attack, redact
 
 from . import state
@@ -128,7 +128,7 @@ def _play_sample() -> None:
   except Exception as e:
     st.session_state.live_play = None
     state.log(f'✗ voice sample for {name} failed: {type(e).__name__}: {e}')
-    st.error(f"Couldn't get a sample of {name}: {type(e).__name__}: {e}", icon=':material/error:')
+    st.error(f"Couldn't get a sample of {name}. {friendly_error(e)}", icon=':material/error:')
     return
   if first_time:
     state.log(f'🔊 made a voice sample for {name} (kept in memo/voice_samples)')
@@ -165,7 +165,7 @@ def _start(model: Model, chat: dict | None) -> None:
     token = gemini_live.start_session(model.id, voice, history)
   except Exception as e:
     ss.live_token = None
-    ss.live_error = {'text': f'Could not start the live chat: {type(e).__name__}: {e}', 'at': time.time()}
+    ss.live_error = {'text': f'Could not start the live chat. {friendly_error(e)}', 'at': time.time()}
     state.log(f'✗ live chat could not start: {type(e).__name__}: {e}')
     return
   ss.live_token = {'name': token, 'model': model.id}
@@ -178,7 +178,7 @@ def _save_turns(model: Model, chat: dict | None, turns: dict) -> tuple[dict | No
   """Save the turns of the session not saved yet. Returns (chat, whether any were added)."""
   ss = st.session_state
   session, done = turns.get('session'), ss.live_saved.get(turns.get('session'), 0)
-  new = turns.get('turns', [])[done:]
+  new = [t for t in (turns.get('turns') or [])[done:] if isinstance(t, dict)]
   if not session or not new:
     return chat, False
 
